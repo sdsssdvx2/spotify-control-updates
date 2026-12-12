@@ -9,7 +9,7 @@ Windows PC에 따로 설치된 "Spotify Control" Bootstrap이 읽어 가는 **�
 ## 2. 운영 브랜치와 배포 방식
 
 - 기본 브랜치이자 운영 브랜치: `main` (GitHub 저장소 정보). 브랜치 보호 없음(API: Branch not protected). 현재 `main` HEAD는 PR #95 병합 커밋 `d38e88d`.
-- **배포 = `main` 의 `manifest.json` 변경.** Bootstrap은 `https://raw.githubusercontent.com/sdsssdvx2/spotify-control-updates/main/manifest.json` 을 읽는다(검증 픽스처 `validation/v0.6.28/bootstrap_prepare_fixture.py`, `validation/v0.6.28/bootstrap_run_cycle.ps1` 등에 적힌 주소. Bootstrap 본체는 이 저장소에 없어 실제 설치본의 주소는 확인 못 함). 그래서 `main` 에 `manifest.json` 을 바꾸는 커밋이 병합되는 순간 사용자 PC의 다음 업데이트 확인에 반영된다. 따로 도는 배포 워크플로는 없다.
+- **배포 = `main` 의 `manifest.json` 변경.** Bootstrap은 `https://raw.githubusercontent.com/sdsssdvx2/spotify-control-updates/main/manifest.json` 을 읽는다 — **2026-12-12 사용자 PC 설치본으로 확인**: `%LOCALAPPDATA%\SpotifyControl\bootstrap\spotify-control-self-updater.ps1` 21행 `$ManifestUrl`(22행 `$AllowedRepository`), 패치 조각은 `raw.githubusercontent.com/<저장소>/<커밋>/<경로>`로 커밋 고정(297행). PC에는 예약 작업 'SpotifyControl Resident Agent'가 상주한다. 그래서 `main` 에 `manifest.json` 을 바꾸는 커밋이 병합되는 순간 사용자 PC의 다음 업데이트 확인에 반영된다. 따로 도는 배포 워크플로는 없다.
 - 릴리스 절차(워크플로 기준): `release/vX.Y.Z-...` 브랜치에 push → `prepare-vX.Y.Z-release.yml`(`contents: write`)이 패키지를 만들고 그 **release 브랜치에** 커밋·push(`prepare-v0.6.28-release.yml` 67·95·98행 `git commit`, `git push origin HEAD:release/...`) → `validate-vX.Y.Z-release.yml`, `validate-vX.Y.Z-bootstrap-e2e.yml` 이 release 브랜치에서 검증 → release 브랜치를 `main` 으로 PR·병합.
 - `main` 에서 도는 워크플로:
   - `validate-stable-main.yml` — `main` 대상 push·PR에서 `manifest.json`, `manifest.schema.json`, `packages/**`, `validation/**`, 이 워크플로 파일이 바뀔 때, 또는 수동. 검증만(`contents: read`).
@@ -69,7 +69,13 @@ powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File validati
 - `main` 의 운영 검증 `validate-stable-main.yml` 최근 실행은 성공(2026-10-27, push). 그 뒤 `main` 에 병합된 PR #95(`d38e88d`)는 경로 필터 밖이라 실행이 없었다.
 - `main` 에서 마지막 실행이 실패로 끝난 워크플로: "Validate v0.6.20 Exact Main Bootstrap 1.0.6 E2E"(2026-10-26), "Validate Spotify Control v0.6.18 Spicetify backup metadata repair"(2026-10-25). 두 워크플로 파일은 지금 `main` 에 없다(은퇴한 것으로 보임).
 - 등록된 워크플로는 469개, 그중 69개는 가장 최근 실행이 실패다(Actions API). 모두 `validate/*`, `debug/*` 같은 검증 브랜치의 것이며, 가장 최근 활동은 `validate/spotify-exit-immediate-maintenance-HOLD` 브랜치(2026-11-13, "HOLD R140 guarded hotfix cutover" 등 마지막 실행 성공). 이 브랜치에서 마지막 실행이 실패인 것 중 최신은 "HOLD real standard-user Spotify CLI auto-upgrade acceptance"(2026-11-12).
-- **`main` SHA 고정**: HOLD 브랜치의 워크플로 225개가 `main` 의 현재 SHA `d38e88d9...` 를 적고 있고, 그중 일부(`audit-automatic-publication-trigger-R79-HOLD.yml`, `inspect-real-guard-acl-R77-HOLD.yml`, `inspect-real-main-compatibility-R74-HOLD.yml`, `publish-pinned-R131`~`R137-owner-candidate-HOLD.yml` 등)는 `main` 이 그 SHA가 아니면 `*_PRODUCTION_BASE_DRIFT` / `*_MAIN_UNEXPECTED_DRIFT` 로 실패한다. `main` 에 어떤 커밋이든(이 문서 포함) 병합하면 이 워크플로들을 다시 돌릴 때 실패한다.
+- **`main` SHA 고정**: HOLD 브랜치의 워크플로 225개가 `main` 의 SHA `d38e88d9...` 를 적고 있고, 그중 일부(`audit-automatic-publication-trigger-R79-HOLD.yml`, `inspect-real-guard-acl-R77-HOLD.yml`, `inspect-real-main-compatibility-R74-HOLD.yml`, `publish-pinned-R131`~`R137-owner-candidate-HOLD.yml` 등)는 `main` 이 그 SHA가 아니면 `*_PRODUCTION_BASE_DRIFT` / `*_MAIN_UNEXPECTED_DRIFT` 로 실패한다. 이 HOLD 워크플로들은 Codex 시절(10~11월)의 **일회성 검증 실행**이고(마지막 활동 2026-11-13) 지금 쓰는 사람·일정이 없다. 이 문서 병합(2026-12-12, E #E-204)으로 `main` SHA가 바뀌었으므로 다시 돌리면 일부러 실패한다 — **다시 돌리지 말 것.** 새 릴리스는 2절의 release 브랜치 절차로.
 - `validate-v0.6.19-*.yml` 두 개는 아직 `main` push·PR 트리거가 있다. README의 "Version-pinned validator lifecycle"(stable 승격 뒤 버전 고정 검증기는 `main` PR에 자동으로 붙지 않아야 함)과 어긋난다.
 - `performance/overlay/README.md` 는 "Validation branch scaffold. Production main remains unchanged…" 라고 적혀 있는데 파일이 `main` 에 있다.
 - 원격 브랜치가 347개다. 열린 PR #236 은 `validate/spicetify-official-cli-evidence` → `validate/custom-app-protected-restore-readiness`(검증 브랜치끼리).
+
+## 8. 사람 손이 남는 곳 (2026-12-12 E 구역 기준)
+
+- Spotify Control은 Spicetify 지원 범위를 지키려고 Spotify 앱 자동 업데이트를 ACL로 막고 있다(E 구역 기록). Spotify가 강제 업데이트를 요구하면 Spicetify 지원판을 확인한 뒤 손으로 올려야 한다.
+- Spotify **로그인**은 이 저장소가 다루지 않는다. 로그아웃됐을 때의 자동 재로그인은 PC의 DomainVPN Spotify 감시기·실행기(`D:\Utility\DomainVPN-Universal-TUN\`, E 구역 #E-202, 12-12 16:51 사람 손 없이 성공)가 맡는다.
+- 사용자 PC 상태·보고서는 `%LOCALAPPDATA%\SpotifyControl\`(state.json, logs, reports) — 개인 PC 자료라 이 공개 저장소에 올리지 않는다.
